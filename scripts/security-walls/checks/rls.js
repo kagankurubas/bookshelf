@@ -25,20 +25,35 @@ export function referencesTable(expression, table) {
 // Shape: [{ table, name, command, using, withCheck, parents, file, line }]
 export function expectedPolicies({ migrations, exceptions }) {
   const parentsByTable = new Map(exceptions.ownershipChains.map((chain) => [chain.table, chain.parents]))
+  const predicates = (exceptions.restrictivePolicyPredicates ?? []).map((entry) => entry.name)
   return [...migrations.policies.values()].map((policy) => ({
     table: policy.table,
     name: policy.name,
     command: policy.command,
+    restrictive: Boolean(policy.restrictive),
     using: policy.using,
     withCheck: policy.withCheck,
     parents: parentsByTable.get(policy.table) ?? [],
+    predicates,
     file: policy.file,
     line: policy.line,
   }))
 }
 
-// Problems with one policy's expressions: missing auth.uid() or a missing
-// expected parent table, checked in every expression the policy has.
+const RESTRICTIVE_COMMANDS = new Set(['insert', 'update', 'delete'])
+
+// True if `expression` calls one of `predicates` (e.g. `public.is_demo_session()`).
+export function referencesPredicate(expression, predicates) {
+  if (typeof expression !== 'string') return false
+  return predicates.some((name) =>
+    new RegExp(String.raw`(?<![\w$])(?:"?public"?\s*\.\s*)?"?${escapeRegExp(name)}"?\s*\(`, 'i').test(expression),
+  )
+}
+
+// Problems with one policy's expressions. A permissive policy grants access,
+// so every expression must reference auth.uid() and each expected parent
+// table. A restrictive policy only narrows access: it must be a write-only
+// policy whose every expression calls an allowed predicate.
 export function policyProblems(policy) {
   const expressions = [
     ['using', policy.using],
@@ -46,6 +61,17 @@ export function policyProblems(policy) {
   ].filter(([, expression]) => expression != null)
   if (expressions.length === 0) return ['has neither a using nor a with check expression']
   const problems = []
+  if (policy.restrictive) {
+    if (!RESTRICTIVE_COMMANDS.has(policy.command)) {
+      problems.push(`restrictive policy is for ${policy.command}; only insert, update or delete are allowed`)
+    }
+    for (const [label, expression] of expressions) {
+      if (!referencesPredicate(expression, policy.predicates ?? [])) {
+        problems.push(`${label} expression of a restrictive policy does not call an allowed predicate (exceptions.restrictivePolicyPredicates)`)
+      }
+    }
+    return problems
+  }
   for (const [label, expression] of expressions) {
     if (!referencesAuthUid(expression)) problems.push(`${label} expression does not reference auth.uid()`)
     for (const parent of policy.parents) {
@@ -82,7 +108,8 @@ function run(ctx) {
       continue
     }
     const policies = policiesByTable.get(table.name) ?? []
-    if (policies.length === 0 && !policyless.has(table.name)) {
+    // Restrictive policies grant nothing on their own, so they don't count here.
+    if (!policies.some((policy) => !policy.restrictive) && !policyless.has(table.name)) {
       results.push(fail({ message: `table ${table.name} has RLS enabled but no policies and is not in exceptions.policylessTables`, file: table.file, line: table.line }))
     }
     if (policies.length > 0 && policyless.has(table.name)) {
@@ -118,6 +145,16 @@ function run(ctx) {
   for (const name of allowedDefiners) {
     if (!migrations.functions.get(name)?.securityDefiner) {
       results.push(fail({ message: `exceptions allow security definer function ${name}, which no migration defines as security definer`, file: 'scripts/security-walls/exceptions.js' }))
+    }
+  }
+  // A predicate lets a restrictive policy skip the auth.uid() rule, so it must
+  // be a function the migrations define, and not one that bypasses RLS.
+  for (const { name } of exceptions.restrictivePolicyPredicates ?? []) {
+    const fn = migrations.functions.get(name)
+    if (!fn) {
+      results.push(fail({ message: `exceptions allow restrictive policy predicate ${name}, which no migration defines`, file: 'scripts/security-walls/exceptions.js' }))
+    } else if (fn.securityDefiner) {
+      results.push(fail({ message: `restrictive policy predicate ${name} is security definer; it must run as the caller`, file: fn.file, line: fn.line }))
     }
   }
 

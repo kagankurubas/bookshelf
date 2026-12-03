@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "vitest run --config vitest.integration.config.js",
-    "check:security": "node scripts/security-walls/cli.js"
+    "check:security": "node scripts/security-walls/cli.js",
+    "seed:demo": "node scripts/demo/cli.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.4",

@@ -11,6 +11,7 @@ import ShelfView from './components/ShelfView/ShelfView';
 import AddChoiceModal from './components/AddChoiceModal/AddChoiceModal';
 import AuthGate from './components/AuthGate/AuthGate';
 import OfflineBanner from './components/OfflineBanner/OfflineBanner';
+import DemoBanner from './components/DemoBanner/DemoBanner';
 import ReadingStats from './components/ReadingStats/ReadingStats';
 import { StarIcon, SparkleIcon } from './components/icons/Icons';
 import { useAuth } from './hooks/useAuth';
@@ -23,6 +24,7 @@ import { useShelfDnd } from './hooks/useShelfDnd';
 import { useBookFilters } from './hooks/useBookFilters';
 import { useLibrary } from './hooks/useLibrary';
 import { useOfflineBookQueue } from './hooks/useOfflineBookQueue';
+import { writeErrorKey } from './lib/demoMode';
 import './App.css';
 
 // Feature-specific UI, only needed once its flow opens - kept out of the
@@ -35,7 +37,7 @@ const AiChatDrawer = lazy(() => import('./components/AiChatDrawer/AiChatDrawer')
 
 function App() {
   const { t } = useTranslation();
-  const { user, loading: authLoading, signIn, signUp, signOut } = useAuth();
+  const { user, isDemo, loading: authLoading, signIn, signUp, signOut } = useAuth();
   const [redirectError, clearRedirectError] = useAuthRedirectError();
   const [accountDeletedNotice, setAccountDeletedNotice] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -48,7 +50,7 @@ function App() {
     deleteBook,
     updateBookPosition,
     refetchBooks,
-  } = useBooks(user?.id);
+  } = useBooks(user?.id, { readOnly: isDemo });
   const [isAiChatOpen, setIsAiChatOpen] = useState(false);
 
   const {
@@ -59,7 +61,7 @@ function App() {
     updateLibrary,
     deleteLibrary: deleteLibraryRow,
     refetchLibraries,
-  } = useLibraries(user?.id);
+  } = useLibraries(user?.id, { readOnly: isDemo });
 
   // useLibrary's mutators need refreshStats to refresh reading stats after a
   // success, but refreshStats comes from useReadingStats, which itself needs
@@ -96,6 +98,7 @@ function App() {
     addBookForSync: library.addBookWithoutStatsRefresh,
     refreshStats: library.refreshStats,
     isReady: Boolean(user) && !booksLoading && !librariesLoading,
+    readOnly: isDemo,
   });
 
   const [newLibraryName, setNewLibraryName] = useState('');
@@ -149,7 +152,7 @@ function App() {
       await library.deleteBook(id);
     } catch (err) {
       console.error(err);
-      alert(t('alerts.deleteBookError'));
+      alert(t(writeErrorKey(err, 'alerts.deleteBookError')));
     }
   };
 
@@ -167,7 +170,7 @@ function App() {
       setLibraryNameError(null);
     } catch (err) {
       console.error(err);
-      alert(t('alerts.createLibraryError'));
+      alert(t(writeErrorKey(err, 'alerts.createLibraryError')));
     }
   };
 
@@ -197,7 +200,7 @@ function App() {
       await library.deleteLibrary(libId);
     } catch (err) {
       console.error(err);
-      alert(t('alerts.deleteLibraryError'));
+      alert(t(writeErrorKey(err, 'alerts.deleteLibraryError')));
     }
   };
 
@@ -232,6 +235,8 @@ function App() {
               </div>
             ) : (
               <>
+                {isDemo && <DemoBanner />}
+
                 <AppHeader
                   activeView={activeView}
                   onChangeView={setActiveView}
@@ -244,6 +249,7 @@ function App() {
                   <Suspense fallback={null}>
                     <SettingsModal
                       userEmail={user.email}
+                      isDemo={isDemo}
                       books={books}
                       addBook={addBook}
                       libraries={libraries}
@@ -293,7 +299,7 @@ function App() {
 
                 {isAiChatOpen && (
                   <Suspense fallback={null}>
-                    <AiChatDrawer userId={user.id} onClose={() => setIsAiChatOpen(false)} />
+                    <AiChatDrawer userId={user.id} isDemo={isDemo} onClose={() => setIsAiChatOpen(false)} />
                   </Suspense>
                 )}
 

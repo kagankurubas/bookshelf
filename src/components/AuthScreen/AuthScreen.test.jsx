@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AuthScreen from './AuthScreen';
 
 function baseProps(overrides = {}) {
@@ -17,6 +17,31 @@ function renderScreen(overrides = {}) {
   render(<AuthScreen {...handlers} />);
   return handlers;
 }
+
+describe('AuthScreen demo button', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('signs in with the demo credentials from the env', async () => {
+    vi.stubEnv('VITE_DEMO_EMAIL', 'demo@example.com');
+    vi.stubEnv('VITE_DEMO_PASSWORD', 'public-demo-pass');
+    const handlers = renderScreen();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Demoyu dene' }));
+
+    await waitFor(() => expect(handlers.onSignIn).toHaveBeenCalledWith('demo@example.com', 'public-demo-pass'));
+  });
+
+  it.each([
+    ['the email', { VITE_DEMO_EMAIL: '', VITE_DEMO_PASSWORD: 'public-demo-pass' }],
+    ['the password', { VITE_DEMO_EMAIL: 'demo@example.com', VITE_DEMO_PASSWORD: '' }],
+  ])('is hidden when %s is not set', (_label, env) => {
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+    renderScreen();
+    expect(screen.queryByRole('button', { name: 'Demoyu dene' })).not.toBeInTheDocument();
+  });
+});
 
 describe('AuthScreen', () => {
   it('shows the normal sign-in form when there is no redirect error (successful redirect / plain landing)', () => {

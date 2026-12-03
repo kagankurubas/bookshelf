@@ -35,7 +35,7 @@ const EXCEPTIONS = {
 }
 
 // pg_policies as Postgres deparses it.
-const BOOKS_ROW = { tablename: 'books', policyname: 'own books', cmd: 'ALL', qual: '(auth.uid() = user_id)', with_check: '(auth.uid() = user_id)' }
+const BOOKS_ROW = { tablename: 'books', policyname: 'own books', permissive: 'PERMISSIVE', cmd: 'ALL', qual: '(auth.uid() = user_id)', with_check: '(auth.uid() = user_id)' }
 const NOTES_ROW = {
   tablename: 'notes',
   policyname: 'own notes',
@@ -90,6 +90,25 @@ describe('production migration history wall', () => {
       ['migration 002 is not recorded in production schema_migrations', 'supabase/migrations/002_notes.sql'],
       ['production schema_migrations has version 20260101000000, which no local migration file has', undefined],
     ])
+  })
+
+  it('fails when production has a policy as permissive that the migrations make restrictive, and the reverse', async () => {
+    const restrictive = {
+      'supabase/migrations/003_demo.sql': `
+create policy "demo cannot insert books" on books
+  as restrictive for insert with check (not public.is_demo_session());
+`,
+    }
+    const demoRow = { tablename: 'books', policyname: 'demo cannot insert books', permissive: 'PERMISSIVE', cmd: 'INSERT', qual: null, with_check: '(NOT is_demo_session())' }
+    const runner = fakeRunner({
+      versions: ok([...VERSIONS, { version: '003' }]),
+      policies: ok([{ ...BOOKS_ROW, permissive: 'RESTRICTIVE' }, NOTES_ROW, demoRow]),
+    })
+    const messages = failures(await run(runner, { migrations: restrictive })).map((r) => r.message)
+    expect(messages).toEqual(expect.arrayContaining([
+      'production policy "own books" on books is restrictive, the migrations define it as permissive',
+      'production policy "demo cannot insert books" on books is permissive, the migrations define it as restrictive',
+    ]))
   })
 
   it('fails on a missing policy, a policy without auth.uid() and one without its parent table', async () => {

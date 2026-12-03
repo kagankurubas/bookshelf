@@ -44,9 +44,10 @@ function emptyRpcResult() {
   };
 }
 
-function mockAuth({ user = null, loading = false } = {}) {
+function mockAuth({ user = null, loading = false, isDemo = false } = {}) {
   useAuth.mockReturnValue({
     user,
+    isDemo,
     loading,
     signIn: vi.fn(),
     signUp: vi.fn(),
@@ -167,6 +168,28 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Kitap Asistanı' }));
     expect(await screen.findByRole('textbox', { name: 'Bir kitap hakkında soru sor...' })).toBeInTheDocument();
+  });
+});
+
+describe('App in demo mode', () => {
+  beforeEach(() => {
+    supabase.from.mockReturnValue(emptyQueryResult());
+    supabase.rpc.mockImplementation(emptyRpcResult);
+    mockOnlineStatus({ isOnline: true });
+  });
+
+  const DEMO_BANNER_TEXT = 'Demo modu — paylaşılan örnek bir hesaba göz atıyorsun. Değişiklikler kaydedilmez.';
+
+  it('shows the demo banner for the demo account only', async () => {
+    mockAuth({ user: { id: 'demo', email: 'demo@example.com', app_metadata: { is_demo: true } }, isDemo: true });
+    const { unmount } = render(<App />);
+    expect(await screen.findByText(DEMO_BANNER_TEXT)).toBeInTheDocument();
+    unmount();
+
+    mockAuth({ user: { id: 'u1', email: 'test@example.com' } });
+    render(<App />);
+    await waitFor(() => expect(screen.getByText('test@example.com')).toBeInTheDocument());
+    expect(screen.queryByText(DEMO_BANNER_TEXT)).not.toBeInTheDocument();
   });
 });
 

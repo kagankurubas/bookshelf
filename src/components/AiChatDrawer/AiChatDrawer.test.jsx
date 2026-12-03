@@ -65,3 +65,29 @@ describe('AiChatDrawer', () => {
     expect(screen.getByRole('button', { name: 'Gönder' })).not.toBeDisabled();
   });
 });
+
+describe('AiChatDrawer for the demo account', () => {
+  it('opens the example conversation and keeps the composer off', async () => {
+    supabase.functions.invoke.mockClear();
+    const rows = {
+      ai_conversations: [{ id: 'c1', title: 'What should I read after Frankenstein?' }],
+      ai_messages: [
+        { id: 'm1', role: 'user', content: 'I loved Frankenstein.' },
+        { id: 'm2', role: 'assistant', content: 'Try Jekyll and Hyde.' },
+      ],
+    };
+    supabase.from.mockImplementation((table) => ({
+      select: vi.fn(function () { return this; }),
+      eq: vi.fn(function () { return this; }),
+      order: vi.fn(() => Promise.resolve({ data: rows[table], error: null })),
+    }));
+
+    render(<AiChatDrawer userId="demo" isDemo onClose={vi.fn()} />);
+
+    expect(await screen.findByText('Try Jekyll and Hyde.')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Sohbet seç' })).toHaveValue('c1');
+    expect(screen.getByRole('textbox')).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Yeni Sohbet/ })).toBeDisabled();
+    expect(supabase.functions.invoke).not.toHaveBeenCalled();
+  });
+});

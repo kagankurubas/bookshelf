@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { clearUserDataCache, syncUserDataCacheOwner } from '../lib/userDataCache';
 import { removeBooksOwnedByOthers } from '../lib/offlineBookQueue';
+import { isDemoUser } from '../lib/demoMode';
 
 export function useAuth() {
   const [session, setSession] = useState(null);
@@ -23,7 +24,11 @@ export function useAuth() {
         clearUserDataCache();
       } else if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && newSession?.user) {
         syncUserDataCacheOwner(newSession.user.id);
-        removeBooksOwnedByOthers(newSession.user.id).catch((err) => console.error(err));
+        // A demo visitor must not cost a regular user the unsent books they
+        // left behind; the demo session never reads or syncs them.
+        if (!isDemoUser(newSession.user)) {
+          removeBooksOwnedByOthers(newSession.user.id).catch((err) => console.error(err));
+        }
       }
     });
 
@@ -50,14 +55,20 @@ export function useAuth() {
     return data;
   }, []);
 
+  // The demo account is shared: a global sign-out would end every visitor's
+  // session, so it only signs this browser out.
   const signOut = useCallback(async () => {
-    const { error } = await supabase.auth.signOut();
+    const { data } = await supabase.auth.getSession();
+    const { error } = isDemoUser(data.session?.user)
+      ? await supabase.auth.signOut({ scope: 'local' })
+      : await supabase.auth.signOut();
     if (error) throw error;
   }, []);
 
   return {
     session,
     user: session?.user ?? null,
+    isDemo: isDemoUser(session?.user),
     loading,
     signUp,
     signIn,

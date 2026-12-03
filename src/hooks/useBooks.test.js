@@ -3,6 +3,7 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 import { useBooks } from './useBooks';
 import { supabase } from '../lib/supabaseClient';
 import { classifySaveError, NoLibraryError, SAVE_ERROR } from '../lib/saveErrors';
+import { DemoReadOnlyError, onDemoWriteBlocked } from '../lib/demoMode';
 
 vi.mock('../lib/supabaseClient', () => ({
   supabase: { from: vi.fn() },
@@ -295,5 +296,31 @@ describe('useBooks', () => {
       expect(result.current.books).toEqual([]);
       consoleError.mockRestore();
     });
+  });
+});
+
+describe('useBooks for the demo account', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    supabase.from.mockReset();
+  });
+
+  it('refuses every write before reaching Supabase, keeps the list and tells the banner', async () => {
+    supabase.from.mockReturnValueOnce(queryResult({ data: [baseRow], error: null }));
+    const { result } = renderHook(() => useBooks('demo', { readOnly: true }));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    supabase.from.mockClear();
+    const blocked = vi.fn();
+    const stopListening = onDemoWriteBlocked(blocked);
+
+    await expect(result.current.addBook({ title: 'New', author: 'A', libraryIds: ['lib-1'] })).rejects.toBeInstanceOf(DemoReadOnlyError);
+    await expect(result.current.editBook('b1', { title: 'Changed' })).rejects.toBeInstanceOf(DemoReadOnlyError);
+    await expect(result.current.deleteBook('b1')).rejects.toBeInstanceOf(DemoReadOnlyError);
+    await expect(result.current.updateBookPosition('b1', 1, 0)).rejects.toBeInstanceOf(DemoReadOnlyError);
+    stopListening();
+
+    expect(supabase.from).not.toHaveBeenCalled();
+    expect(blocked).toHaveBeenCalledTimes(4);
+    expect(result.current.books.map((b) => [b.id, b.title, b.shelfRow])).toEqual([['b1', 'Old Title', 0]]);
   });
 });

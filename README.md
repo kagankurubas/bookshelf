@@ -221,6 +221,7 @@ Use **Sign Up** on the screen that opens to create your first account.
 | `npm run test`        | Run the test suite once         |
 | `npm run test:watch`  | Run tests in watch mode         |
 | `npm run preview`     | Preview the production build    |
+| `npm run seed:demo`   | Create/refresh the public demo account (see [docs/demo-mode.md](docs/demo-mode.md)) |
 
 ### Tests
 
@@ -508,6 +509,7 @@ Açılan sayfadan **Kayıt Ol** ile ilk hesabını oluştur.
 | `npm run test`          | Test paketini bir kez çalıştır    |
 | `npm run test:watch`    | Testleri izleme modunda çalıştır  |
 | `npm run preview`       | Build çıktısını lokal önizleme    |
+| `npm run seed:demo`     | Herkese açık demo hesabını oluştur/yenile (bkz. [docs/demo-mode.md](docs/demo-mode.md)) |
 
 ### Testler
 

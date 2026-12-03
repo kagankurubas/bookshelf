@@ -6,6 +6,7 @@ import { coverCrossOrigin, openLibraryCoverUrl } from '../../lib/openLibrary';
 import { toLocalIsoDate } from '../../lib/localDate';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { classifySaveError, SAVE_ERROR } from '../../lib/saveErrors';
+import { writeErrorKey } from '../../lib/demoMode';
 import './BookModal.css';
 
 const SAVE_ERROR_MESSAGE_KEYS = {
@@ -15,6 +16,7 @@ const SAVE_ERROR_MESSAGE_KEYS = {
   [SAVE_ERROR.TRANSIENT]: 'bookModal.transientError',
   [SAVE_ERROR.STORAGE_FULL]: 'bookModal.storageFullError',
   [SAVE_ERROR.REJECTED]: 'bookModal.saveRejectedError',
+  [SAVE_ERROR.DEMO_READ_ONLY]: 'demo.readOnly',
 };
 
 const iconProps = { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8 };
@@ -242,7 +244,7 @@ function BookModal({ onClose, onSave, selectedBook, prefillData = null, existing
       setSelectedLibraries([created.id]);
     } catch (err) {
       console.error(err);
-      setCreateLibraryError(t('alerts.createLibraryError'));
+      setCreateLibraryError(t(writeErrorKey(err, 'alerts.createLibraryError')));
     } finally {
       setIsCreatingLibrary(false);
     }

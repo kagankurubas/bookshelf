@@ -201,6 +201,7 @@ function applyPrivilege(grantees, verb, roleList) {
 function parsePolicy(statement, match, file) {
   const rest = statement.text.slice(match[0].length)
   const command = /\bfor\s+(all|select|insert|update|delete)\b/i.exec(rest)?.[1].toLowerCase() ?? 'all'
+  const restrictive = /^\s*as\s+restrictive\b/i.test(rest)
   let using = null
   let withCheck = null
   let searchFrom = 0
@@ -218,6 +219,7 @@ function parsePolicy(statement, match, file) {
     name: normalizeName(match[1]),
     table: normalizeName(match[2]),
     command,
+    restrictive,
     using,
     withCheck,
     file,

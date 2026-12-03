@@ -21,9 +21,12 @@ const SendIcon = () => (
 const ERROR_MESSAGE_KEYS = {
   [AI_CHAT_ERROR_CODES.DAILY_LIMIT]: 'aiChat.dailyLimitReached',
   [AI_CHAT_ERROR_CODES.BUSY]: 'aiChat.busy',
+  [AI_CHAT_ERROR_CODES.DEMO_DISABLED]: 'aiChat.demoDisabled',
 };
 
-function AiChatDrawer({ userId, onClose }) {
+// `isDemo`: the conversation list stays readable, sending is turned off
+// (ai-chat refuses the demo account anyway).
+function AiChatDrawer({ userId, isDemo = false, onClose }) {
   const { t } = useTranslation();
   useEscapeKey(onClose);
   const {
@@ -35,7 +38,7 @@ function AiChatDrawer({ userId, onClose }) {
     selectConversation,
     startNewConversation,
     sendMessage,
-  } = useAiChat(userId);
+  } = useAiChat(userId, { openFirst: isDemo });
   const [input, setInput] = useState('');
   const messagesEndRef = useRef(null);
 
@@ -62,6 +65,8 @@ function AiChatDrawer({ userId, onClose }) {
   // gentler message than the generic error and disable the composer, since
   // retrying wouldn't help.
   const isDailyLimitReached = error?.code === AI_CHAT_ERROR_CODES.DAILY_LIMIT;
+  const isComposerOff = isDailyLimitReached || isDemo;
+  const composerNotice = isDemo ? t('aiChat.demoDisabled') : t('aiChat.dailyLimitReached');
   const errorText = error && t(ERROR_MESSAGE_KEYS[error.code] ?? 'aiChat.error');
 
   return (
@@ -86,7 +91,7 @@ function AiChatDrawer({ userId, onClose }) {
               <option key={c.id} value={c.id}>{c.title}</option>
             ))}
           </select>
-          <button type="button" className="ai-chat-new-btn" onClick={startNewConversation}>
+          <button type="button" className="ai-chat-new-btn" onClick={startNewConversation} disabled={isDemo}>
             + {t('aiChat.newChat')}
           </button>
         </div>
@@ -101,7 +106,7 @@ function AiChatDrawer({ userId, onClose }) {
             </div>
           ))}
 
-          {messages.length === 0 && (
+          {messages.length === 0 && !isDemo && (
             <div className="ai-chat-suggestions">
               {suggestions.map((s) => (
                 <button key={s} type="button" className="ai-chat-suggestion-chip" onClick={() => handleSend(s)}>
@@ -112,7 +117,8 @@ function AiChatDrawer({ userId, onClose }) {
           )}
 
           {isSending && <div className="ai-chat-typing">{t('aiChat.typing')}</div>}
-          {error && (
+          {isDemo && <p className="ai-chat-error">{t('aiChat.demoDisabled')}</p>}
+          {error && !isDemo && (
             <p className="ai-chat-error">
               {errorText}
             </p>
@@ -123,13 +129,13 @@ function AiChatDrawer({ userId, onClose }) {
         <form className="ai-chat-composer" onSubmit={handleSubmit}>
           <input
             className="ai-chat-composer-input"
-            placeholder={isDailyLimitReached ? t('aiChat.dailyLimitReached') : t('aiChat.inputPlaceholder')}
+            placeholder={isComposerOff ? composerNotice : t('aiChat.inputPlaceholder')}
             aria-label={t('aiChat.inputPlaceholder')}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            disabled={isDailyLimitReached}
+            disabled={isComposerOff}
           />
-          <button type="submit" className="ai-chat-send-btn" disabled={isSending || !input.trim() || isDailyLimitReached} aria-label={t('aiChat.sendLabel')}>
+          <button type="submit" className="ai-chat-send-btn" disabled={isSending || !input.trim() || isComposerOff} aria-label={t('aiChat.sendLabel')}>
             <SendIcon />
           </button>
         </form>

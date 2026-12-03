@@ -1,3 +1,5 @@
+import { DemoReadOnlyError } from './demoMode';
+
 // Sorts a failed book save into one of a few kinds, so the UI can tell a
 // dropped connection apart from a save the server refused.
 export const SAVE_ERROR = {
@@ -7,6 +9,7 @@ export const SAVE_ERROR = {
   TRANSIENT: 'transient',
   STORAGE_FULL: 'storage_full',
   REJECTED: 'rejected',
+  DEMO_READ_ONLY: 'demo_read_only',
 };
 
 // PostgREST's "JWT issued at future": a stale server clock rejecting a fresh
@@ -72,6 +75,7 @@ function isFetchFailure(err) {
 }
 
 export function classifySaveError(err, isOnline = typeof navigator === 'undefined' ? true : navigator.onLine) {
+  if (err instanceof DemoReadOnlyError) return SAVE_ERROR.DEMO_READ_ONLY;
   if (err instanceof NoLibraryError) return SAVE_ERROR.NO_LIBRARY;
   if (err instanceof LibrariesNotReadyError) return SAVE_ERROR.NOT_READY;
   // Checked before the offline test: queueing is exactly what offline saves do.

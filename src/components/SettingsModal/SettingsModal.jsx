@@ -19,7 +19,7 @@ function downloadTextFile(content, filename, mimeType) {
   URL.revokeObjectURL(url);
 }
 
-function SettingsModal({ userEmail, books = [], addBook, libraries = [], onClose, onAccountDeleted }) {
+function SettingsModal({ userEmail, isDemo = false, books = [], addBook, libraries = [], onClose, onAccountDeleted }) {
   const { t } = useTranslation();
   useEscapeKey(onClose);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -73,6 +73,7 @@ function SettingsModal({ userEmail, books = [], addBook, libraries = [], onClose
                 type="button"
                 className="chip-btn"
                 onClick={() => setIsImportOpen(true)}
+                disabled={isDemo}
               >
                 {t('settings.importButton')}
               </button>
@@ -85,9 +86,11 @@ function SettingsModal({ userEmail, books = [], addBook, libraries = [], onClose
                 type="button"
                 className="btn-danger-outline"
                 onClick={() => setIsConfirmOpen(true)}
+                disabled={isDemo}
               >
                 {t('settings.deleteAccountButton')}
               </button>
+              {isDemo && <p className="settings-danger-description">{t('demo.settingsNote')}</p>}
             </div>
           </div>
         </div>
