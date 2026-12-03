@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import BookModal from './BookModal';
 import i18n from '../../i18n/i18n';
 import { LibrariesNotReadyError, NoLibraryError, StorageFullError } from '../../lib/saveErrors';
+import { DemoReadOnlyError } from '../../lib/demoMode';
 
 function selectedBook(overrides = {}) {
   return {
@@ -388,6 +389,15 @@ describe('BookModal save errors', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Kitabı kaydetmek için önce bir kitaplık oluştur. Girdiğin bilgiler duruyor.');
     expect(alert.textContent).not.toMatch(/bağlantı/i);
+    expectInputKept(handlers);
+  });
+
+  it('says the demo is read-only when the demo account tries to save', async () => {
+    const handlers = renderModal({ onSave: vi.fn().mockRejectedValue(new DemoReadOnlyError()) });
+    await fillAndSave(handlers);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Bu demo salt okunur, bu yüzden değişiklik kaydedilmedi.');
     expectInputKept(handlers);
   });
 

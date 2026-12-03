@@ -38,7 +38,8 @@
     "busy": "The Book Assistant is very busy right now. Could you try again in a few minutes? This attempt didn't count against today's quota.",
     "conversationSelectLabel": "Select conversation",
     "close": "Close",
-    "sendLabel": "Send"
+    "sendLabel": "Send",
+    "demoDisabled": "The Book Assistant is turned off in the demo. You can read the example conversation above."
   },
   "toolbar": {
     "newLibrary": "New Library",
@@ -303,7 +304,9 @@
     "verifyLinkExpired": "That verification link has expired. Try signing in, or sign up again to get a new verification email.",
     "verifyLinkError": "That verification link is invalid. Sign up again to get a new verification email.",
     "promoTitle": "Your bookshelf, wherever you go.",
-    "promoSubtitle": "Track your books and organize your libraries — a community for sharing books with friends is coming soon, too."
+    "promoSubtitle": "Track your books and organize your libraries — a community for sharing books with friends is coming soon, too.",
+    "tryDemo": "Try the demo",
+    "demoHint": "Look around a sample library without signing up."
   },
   "settings": {
     "title": "Settings",
@@ -367,5 +370,10 @@
       "file-too-large": "This file is too large to import (max 5 MB or 5000 rows). Please split it into smaller files.",
       "too-many-rows": "This file has too many rows to import (max 5000). Please split it into smaller files."
     }
+  },
+  "demo": {
+    "banner": "Demo mode — you are browsing a shared sample account. Changes are not saved.",
+    "readOnly": "This is a read-only demo, so this change wasn't saved. Sign up to keep your own library.",
+    "settingsNote": "Importing books and deleting the account are turned off in the demo."
   }
 }

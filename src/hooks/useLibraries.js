@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { assertWritable } from '../lib/demoMode';
 
 function mapLibraryRow(row) {
   return {
@@ -20,7 +21,7 @@ function isSecondDefaultLibraryError(error) {
 
 const NO_LIBRARIES = [];
 
-export function useLibraries(userId) {
+export function useLibraries(userId, { readOnly = false } = {}) {
   const [libraries, setLibraries] = useState([]);
   // Whose list `libraries` holds. Right after a different user signs in on
   // the same tab the old list is still in state for a render or two; it is
@@ -85,6 +86,7 @@ export function useLibraries(userId) {
   // either returns the existing default ('useExisting') or still creates
   // this library as a regular one ('createRegular').
   const createLibrary = useCallback(async ({ name, shelfCount = 2, ifDefaultExists = 'createRegular' }) => {
+    assertWritable(readOnly);
     let newLibrary;
     try {
       newLibrary = await insertLibrary({ name, shelfCount, isDefault: libraries.length === 0 });
@@ -103,9 +105,10 @@ export function useLibraries(userId) {
 
     setLibraries((prev) => [...prev, newLibrary]);
     return newLibrary;
-  }, [libraries.length, insertLibrary, readLibraries]);
+  }, [libraries.length, insertLibrary, readLibraries, readOnly]);
 
   const updateLibrary = useCallback(async (id, updates) => {
+    assertWritable(readOnly);
     const columns = {};
     if (updates.name !== undefined) columns.name = updates.name;
     if (updates.shelfCount !== undefined) columns.shelf_count = updates.shelfCount;
@@ -122,9 +125,10 @@ export function useLibraries(userId) {
     const updatedLibrary = mapLibraryRow(data);
     setLibraries((prev) => prev.map((lib) => (lib.id === id ? updatedLibrary : lib)));
     return updatedLibrary;
-  }, []);
+  }, [readOnly]);
 
   const deleteLibrary = useCallback(async (id) => {
+    assertWritable(readOnly);
     // The UI already hides the delete button for the default library, but
     // this also guards against the default library (and its books) being
     // deleted by accident if this function is ever called another way.
@@ -135,7 +139,7 @@ export function useLibraries(userId) {
     const { error: deleteError } = await supabase.from('libraries').delete().eq('id', id);
     if (deleteError) throw deleteError;
     setLibraries((prev) => prev.filter((lib) => lib.id !== id));
-  }, [libraries]);
+  }, [libraries, readOnly]);
 
   const isCurrentList = librariesOwner === (userId ?? null);
 

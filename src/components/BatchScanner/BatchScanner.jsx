@@ -4,6 +4,7 @@ import BarcodeScanner from '../BarcodeScanner/BarcodeScanner';
 import { getBookByIsbn } from '../../lib/openLibrary';
 import { countBooksInRow } from '../../lib/shelfSpine';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { DemoReadOnlyError } from '../../lib/demoMode';
 import CoverImage from '../CoverImage/CoverImage';
 import './BatchScanner.css';
 
@@ -94,7 +95,7 @@ function BatchScanner({ books, activeLibraryId, addBook, isOnline, onBatchSaved,
     } catch (err) {
       console.error(err);
       setSavedCount(saved);
-      setSaveError(t('batchScanner.saveError'));
+      setSaveError(t(err instanceof DemoReadOnlyError ? 'demo.readOnly' : 'batchScanner.saveError'));
     } finally {
       // addBook doesn't refresh stats on every call (to avoid N redundant
       // refetches for a batch of N books) - refresh once after the loop ends,

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookLogoIcon } from '../icons/Icons';
+import { getDemoCredentials } from '../../lib/demoMode';
 import './AuthScreen.css';
 
 function AuthScreen({ onSignIn, onSignUp, redirectError, accountDeletedNotice }) {
@@ -11,6 +12,7 @@ function AuthScreen({ onSignIn, onSignUp, redirectError, accountDeletedNotice })
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const demoCredentials = getDemoCredentials();
   // Shows a clear message here instead of a blank screen when the Supabase
   // verification link is invalid (expired, already used, etc). Derived
   // directly from the prop rather than a lazy state copy ON PURPOSE: if the
@@ -60,6 +62,20 @@ function AuthScreen({ onSignIn, onSignUp, redirectError, accountDeletedNotice })
           setInfo(t('auth.confirmEmailSent'));
         }
       }
+    } catch (err) {
+      setError(err.message || t('auth.genericError'));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleTryDemo = async () => {
+    setError('');
+    setInfo('');
+    setShowAccountDeletedNotice(false);
+    setIsSubmitting(true);
+    try {
+      await onSignIn(demoCredentials.email, demoCredentials.password);
     } catch (err) {
       setError(err.message || t('auth.genericError'));
     } finally {
@@ -134,6 +150,15 @@ function AuthScreen({ onSignIn, onSignUp, redirectError, accountDeletedNotice })
               {isSubmitting ? t('auth.submitting') : mode === 'signIn' ? t('auth.signIn') : t('auth.signUp')}
             </button>
           </form>
+
+          {demoCredentials && (
+            <div className="auth-demo">
+              <button type="button" className="chip-btn auth-demo-btn" onClick={handleTryDemo} disabled={isSubmitting}>
+                {t('auth.tryDemo')}
+              </button>
+              <p className="auth-demo-hint">{t('auth.demoHint')}</p>
+            </div>
+          )}
         </div>
       </div>
     </div>

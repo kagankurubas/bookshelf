@@ -8,6 +8,7 @@ import {
   syncNotes,
   toBookColumns,
 } from '../lib/bookWrites';
+import { assertWritable } from '../lib/demoMode';
 
 const BOOKS_SELECT = `
   id, title, author, publisher, rating, category, status,
@@ -46,7 +47,7 @@ function mapBookRow(row) {
   };
 }
 
-export function useBooks(userId) {
+export function useBooks(userId, { readOnly = false } = {}) {
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -79,14 +80,16 @@ export function useBooks(userId) {
   }, [fetchBooks]);
 
   const addBook = useCallback(async (bookFields) => {
+    assertWritable(readOnly);
     const { row, libraryIds, notesList } = await insertBookWithLinks(supabase, userId, bookFields);
     const newBook = { ...mapBookRow(row), libraryIds, notesList };
     setBooks((prev) => [...prev, newBook]);
     return newBook;
-  }, [userId]);
+  }, [userId, readOnly]);
 
   const editBook = useCallback(
     async (id, bookFields) => {
+      assertWritable(readOnly);
       const current = books.find((b) => b.id === id);
       const columns = toBookColumns(bookFields);
 
@@ -112,22 +115,24 @@ export function useBooks(userId) {
       setBooks((prev) => prev.map((b) => (b.id === id ? updatedBook : b)));
       return updatedBook;
     },
-    [books]
+    [books, readOnly]
   );
 
   const deleteBook = useCallback(async (id) => {
+    assertWritable(readOnly);
     await deleteBookRow(supabase, id);
     setBooks((prev) => prev.filter((b) => b.id !== id));
-  }, []);
+  }, [readOnly]);
 
   const updateBookPosition = useCallback(async (id, shelfRow, slotIndex) => {
+    assertWritable(readOnly);
     const { error: updateError } = await supabase
       .from('books')
       .update({ shelf_row: shelfRow, slot_index: slotIndex })
       .eq('id', id);
     if (updateError) throw updateError;
     setBooks((prev) => prev.map((b) => (b.id === id ? { ...b, shelfRow, slotIndex } : b)));
-  }, []);
+  }, [readOnly]);
 
   return {
     books,

@@ -1,0 +1,14 @@
+.demo-banner {
+  padding: 6px 16px;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--border);
+}
+
+.demo-banner--blocked {
+  color: var(--warn-soft-text);
+  background: var(--warn-soft);
+}

@@ -177,6 +177,29 @@ describe('useAuth and the offline book queue', () => {
     expect(removeBooksOwnedByOthers).not.toHaveBeenCalled();
   });
 
+  it('signs a demo user out of this browser only, and everyone else out everywhere', async () => {
+    const { result } = await renderSignedOut();
+    supabase.auth.signOut.mockResolvedValue({ error: null });
+
+    supabase.auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'demo', app_metadata: { is_demo: true } } } } });
+    await result.current.signOut();
+    expect(supabase.auth.signOut).toHaveBeenLastCalledWith({ scope: 'local' });
+
+    supabase.auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'u1', app_metadata: {} } } } });
+    await result.current.signOut();
+    expect(supabase.auth.signOut).toHaveBeenLastCalledWith();
+  });
+
+  it("keeps other users' queued books when the demo account signs in", async () => {
+    const { result, trigger } = await renderSignedOut();
+
+    act(() => trigger('SIGNED_IN', { user: { id: 'demo', app_metadata: { is_demo: true } } }));
+    await act(async () => {});
+
+    expect(result.current.isDemo).toBe(true);
+    expect(removeBooksOwnedByOthers).not.toHaveBeenCalled();
+  });
+
   it('does not clear the queue from signOut itself; only the sign-out button path does', async () => {
     const { result } = await renderSignedOut();
     supabase.auth.signOut.mockResolvedValue({ error: null });

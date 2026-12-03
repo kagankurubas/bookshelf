@@ -7,6 +7,11 @@ describe('parseAiChatError', () => {
     expect(result).toEqual({ code: AI_CHAT_ERROR_CODES.DAILY_LIMIT, message: 'DAILY_LIMIT_REACHED' });
   });
 
+  it('maps the demo wire error to a demo_disabled code', () => {
+    const result = parseAiChatError(new Error('DEMO_AI_DISABLED'));
+    expect(result).toEqual({ code: AI_CHAT_ERROR_CODES.DEMO_DISABLED, message: 'DEMO_AI_DISABLED' });
+  });
+
   it('maps the Gemini-busy wire error to a busy code', () => {
     const result = parseAiChatError(new Error('AI_BUSY'));
     expect(result).toEqual({ code: AI_CHAT_ERROR_CODES.BUSY, message: 'AI_BUSY' });

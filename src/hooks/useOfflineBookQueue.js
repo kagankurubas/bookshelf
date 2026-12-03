@@ -11,6 +11,7 @@ import {
   removeQueuedBook,
 } from '../lib/offlineBookQueue';
 import { QueueUnavailableError } from '../lib/saveErrors';
+import { assertWritable } from '../lib/demoMode';
 import { repairLibraryIds } from '../lib/queuedBookRepair';
 import { QUEUE_FAILURE, queueFailureCode, queueFailureOutcome } from '../lib/queueFailures';
 
@@ -34,7 +35,9 @@ export const MAX_QUEUE_RETRIES = 3;
 //
 // Records belong to the user who queued them (`userId`): only that user's
 // records are counted and synced, and nothing syncs while signed out.
-export function useOfflineBookQueue({ userId, libraries = [], addBook, addBookForSync, refreshStats, isReady, retryDelayMs = QUEUE_RETRY_DELAY_MS }) {
+// `readOnly` (the demo account) never queues, syncs or counts anything, so
+// another user's records left on this device stay out of its session.
+export function useOfflineBookQueue({ userId, libraries = [], addBook, addBookForSync, refreshStats, isReady, readOnly = false, retryDelayMs = QUEUE_RETRY_DELAY_MS }) {
   const [queuedCount, setQueuedCount] = useState(0);
   const [failedCount, setFailedCount] = useState(0);
   const flushRef = useRef(null);
@@ -58,6 +61,7 @@ export function useOfflineBookQueue({ userId, libraries = [], addBook, addBookFo
   // queuedCount: the user's records still waiting to be sent. failedCount:
   // the ones marked failed, plus unowned records nobody can send.
   const refreshQueuedCount = () => {
+    if (readOnly) return;
     Promise.all([getQueuedBooks(userId), userId ? countUnownedBooks() : 0])
       .then(([queued, unowned]) => {
         setQueuedCount(queued.filter((record) => !record.failed).length);
@@ -75,7 +79,7 @@ export function useOfflineBookQueue({ userId, libraries = [], addBook, addBookFo
   const syncQueuedBooks = async () => {
     // Every trigger waits for the signed-in user's data to be loaded, so a
     // sync never runs against a previous user's libraries.
-    if (!userId || !isReady) return;
+    if (!userId || !isReady || readOnly) return;
     // Without a library there is nothing to file the books into: every
     // record stays queued, untouched and uncounted, until one exists.
     if (libraries.length === 0) return;
@@ -162,6 +166,7 @@ export function useOfflineBookQueue({ userId, libraries = [], addBook, addBookFo
     enqueueBook: (fields) => enqueueBook(userId, fields),
   });
   const addOrQueueBook = async (fields) => {
+    assertWritable(readOnly);
     const outcome = await addOrQueueBookRaw(fields);
     if (outcome?.queued) {
       refreshQueuedCount();
@@ -195,17 +200,24 @@ export function useOfflineBookQueue({ userId, libraries = [], addBook, addBookFo
   useEffect(() => {
     refreshQueuedCount();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [userId, readOnly]);
 
   // For the sign-out button only: how many records signing out would
   // discard, and discarding them. A forced sign-out (expired session) keeps
   // the queue for the same user's next sign-in.
-  const countUnsentForSignOut = () => (userId ? countUnsentBooks(userId) : Promise.resolve(0));
+  const countUnsentForSignOut = () => (userId && !readOnly ? countUnsentBooks(userId) : Promise.resolve(0));
   const discardQueue = async () => {
     await clearQueue();
     setQueuedCount(0);
     setFailedCount(0);
   };
 
-  return { isOnline, queuedCount, failedCount, addOrQueueBook, countUnsentForSignOut, discardQueue };
+  return {
+    isOnline,
+    queuedCount: readOnly ? 0 : queuedCount,
+    failedCount: readOnly ? 0 : failedCount,
+    addOrQueueBook,
+    countUnsentForSignOut,
+    discardQueue,
+  };
 }

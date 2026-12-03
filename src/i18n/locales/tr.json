@@ -38,7 +38,8 @@
     "busy": "Kitap Asistanı şu an çok yoğun. Birkaç dakika sonra tekrar dener misin? Bu deneme günlük hakkından düşmedi.",
     "conversationSelectLabel": "Sohbet seç",
     "close": "Kapat",
-    "sendLabel": "Gönder"
+    "sendLabel": "Gönder",
+    "demoDisabled": "Kitap Asistanı demoda kapalı. Yukarıdaki örnek sohbeti okuyabilirsin."
   },
   "toolbar": {
     "newLibrary": "Yeni Kitaplık",
@@ -303,7 +304,9 @@
     "verifyLinkExpired": "Doğrulama linkinin süresi dolmuş. Giriş yapmayı dene ya da tekrar kayıt olup yeni bir doğrulama e-postası iste.",
     "verifyLinkError": "Doğrulama linki geçersiz. Tekrar kayıt olup yeni bir doğrulama e-postası iste.",
     "promoTitle": "Kitaplığın, her yerde yanında.",
-    "promoSubtitle": "Kitaplarını takip et, kitaplıklarını düzenle — yakında arkadaşlarınla kitap paylaşabileceğin bir topluluk da burada olacak."
+    "promoSubtitle": "Kitaplarını takip et, kitaplıklarını düzenle — yakında arkadaşlarınla kitap paylaşabileceğin bir topluluk da burada olacak.",
+    "tryDemo": "Demoyu dene",
+    "demoHint": "Kaydolmadan örnek bir kitaplığa göz at."
   },
   "settings": {
     "title": "Ayarlar",
@@ -367,5 +370,10 @@
       "file-too-large": "Bu dosya içe aktarmak için çok büyük (en fazla 5 MB veya 5000 satır). Lütfen daha küçük dosyalara böl.",
       "too-many-rows": "Bu dosyada içe aktarmak için çok fazla satır var (en fazla 5000). Lütfen daha küçük dosyalara böl."
     }
+  },
+  "demo": {
+    "banner": "Demo modu — paylaşılan örnek bir hesaba göz atıyorsun. Değişiklikler kaydedilmez.",
+    "readOnly": "Bu demo salt okunur, bu yüzden değişiklik kaydedilmedi. Kendi kitaplığını tutmak için kaydol.",
+    "settingsNote": "Demoda kitap içe aktarma ve hesap silme kapalı."
   }
 }
