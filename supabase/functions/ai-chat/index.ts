@@ -101,6 +101,13 @@ Deno.serve(async (req) => {
     }
     const userId = userData.user.id;
 
+    // The public demo account never reaches the shared quota. Like the codes
+    // below, 'DEMO_AI_DISABLED' must stay in sync with AI_CHAT_WIRE_ERRORS in
+    // src/lib/aiChatErrors.js.
+    if (userData.user.app_metadata?.is_demo === true) {
+      return jsonResponse({ error: 'DEMO_AI_DISABLED' }, 200);
+    }
+
     const { conversationId, message, language } = await req.json();
     if (!message || typeof message !== 'string') {
       return jsonResponse({ error: 'message is required' }, 400);

@@ -45,6 +45,17 @@ as $$ begin return true; end; $$;
 create or replace function refund_ai_quota() returns void
 language plpgsql security definer set search_path = public
 as $$ begin end; $$;
+create or replace function public.is_demo_session() returns boolean
+language sql stable security invoker set search_path = ''
+as $$ select false; $$;
+create or replace function public.protect_demo_user() returns trigger
+language plpgsql security definer set search_path = ''
+as $$ begin return new; end; $$;
+create or replace function public.protect_demo_user_mfa() returns trigger
+language plpgsql security definer set search_path = ''
+as $$ begin return new; end; $$;
+create policy "demo cannot insert books" on books
+  as restrictive for insert with check (not public.is_demo_session());
 `
 
 async function rlsResults(extraMigration, { schema = GOOD_SCHEMA } = {}) {
@@ -150,6 +161,44 @@ alter function try_consume_ai_quota(int) security invoker;`)
     expect(failures(results)).toEqual([
       expect.objectContaining({ message: expect.stringContaining('alter policy'), file: 'supabase/migrations/002_change.sql', line: 2 }),
       expect.objectContaining({ message: expect.stringContaining('alter function'), file: 'supabase/migrations/002_change.sql', line: 3 }),
+    ])
+  })
+
+  it('fails a restrictive policy that does not call an allowed predicate', async () => {
+    const results = await rlsResults(`
+create policy "demo cannot delete books" on books
+  as restrictive for delete using (auth.uid() is not null);`)
+    expect(failures(results)).toEqual([
+      expect.objectContaining({ message: expect.stringMatching(/demo cannot delete books.*allowed predicate/), file: 'supabase/migrations/002_change.sql', line: 2 }),
+    ])
+  })
+
+  it('fails a restrictive policy for select or all', async () => {
+    const results = await rlsResults(`
+create policy "demo reads nothing" on books
+  as restrictive for select using (not public.is_demo_session());
+create policy "demo does nothing" on books
+  as restrictive for all using (not public.is_demo_session());`)
+    expect(failures(results)).toEqual([
+      expect.objectContaining({ message: expect.stringMatching(/demo reads nothing.*for select/), line: 2 }),
+      expect.objectContaining({ message: expect.stringMatching(/demo does nothing.*for all/), line: 4 }),
+    ])
+  })
+
+  it('fails a restrictive policy predicate that turns security definer', async () => {
+    const results = await rlsResults(`
+create or replace function public.is_demo_session() returns boolean
+language sql stable security definer set search_path = ''
+as $$ select false; $$;`)
+    expect(failures(results).map((r) => r.message)).toEqual(expect.arrayContaining([
+      expect.stringContaining('is_demo_session is security definer'),
+    ]))
+  })
+
+  it('still applies the auth.uid() rule to a permissive policy that calls the predicate', async () => {
+    const results = await rlsResults('create policy "demo reads" on books for select using (public.is_demo_session());')
+    expect(failures(results)).toEqual([
+      expect.objectContaining({ message: expect.stringMatching(/demo reads.*auth.uid()/) }),
     ])
   })
 

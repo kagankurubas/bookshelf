@@ -35,7 +35,7 @@ const EXCEPTIONS = {
 }
 
 // pg_policies as Postgres deparses it.
-const BOOKS_ROW = { tablename: 'books', policyname: 'own books', cmd: 'ALL', qual: '(auth.uid() = user_id)', with_check: '(auth.uid() = user_id)' }
+const BOOKS_ROW = { tablename: 'books', policyname: 'own books', permissive: 'PERMISSIVE', cmd: 'ALL', qual: '(auth.uid() = user_id)', with_check: '(auth.uid() = user_id)' }
 const NOTES_ROW = {
   tablename: 'notes',
   policyname: 'own notes',

@@ -7,7 +7,7 @@ import { fail, passIfEmpty, skip } from '../results.js'
 
 export const VERSIONS_QUERY = 'select version from supabase_migrations.schema_migrations order by version'
 export const POLICIES_QUERY =
-  "select tablename, policyname, cmd, qual, with_check from pg_policies where schemaname = 'public' order by tablename, policyname"
+  "select tablename, policyname, permissive, cmd, qual, with_check from pg_policies where schemaname = 'public' order by tablename, policyname"
 
 const dbQuery = (sql) => ['db', 'query', '--linked', '--output', 'json', sql]
 
@@ -173,6 +173,14 @@ function comparePolicies(ctx, rows) {
     if (remoteCommand !== policy.command) {
       results.push(fail({
         message: `production policy "${policy.name}" on ${policy.table}: command is ${remoteCommand.toUpperCase() || 'missing'}, the migrations define ${policy.command.toUpperCase()}`,
+        file,
+        line,
+      }))
+    }
+    const remoteRestrictive = `${row.permissive ?? ''}`.toUpperCase() === 'RESTRICTIVE'
+    if (remoteRestrictive !== policy.restrictive) {
+      results.push(fail({
+        message: `production policy "${policy.name}" on ${policy.table} is ${remoteRestrictive ? 'restrictive' : 'permissive'}, the migrations define it as ${policy.restrictive ? 'restrictive' : 'permissive'}`,
         file,
         line,
       }))

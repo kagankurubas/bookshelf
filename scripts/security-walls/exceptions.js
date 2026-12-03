@@ -10,6 +10,13 @@ export const exceptions = {
   securityDefinerFunctions: [
     { name: 'try_consume_ai_quota', reason: 'Must write ai_daily_usage, which has no client policies' },
     { name: 'refund_ai_quota', reason: 'Gives a quota slot back in ai_daily_usage when Gemini fails; same reason as try_consume_ai_quota' },
+    { name: 'protect_demo_user', reason: 'Trigger on auth.users; runs as its owner so it does not depend on supabase_auth_admin privileges in public, execute revoked from clients (migration 016)' },
+    { name: 'protect_demo_user_mfa', reason: 'Trigger on auth.mfa_factors; reads auth.users to find the demo flag, same reason as protect_demo_user' },
+  ],
+  // Functions a restrictive policy may call; every expression of a
+  // restrictive policy must call one of them: { name, reason }
+  restrictivePolicyPredicates: [
+    { name: 'is_demo_session', reason: 'Takes writes away from the public demo account (migration 016); security invoker, reads only the JWT' },
   ],
   // Expected parent tables for indirectly owned tables: { table, parents: [], reason }
   // Stricter than "one expression matches": every using and with check
