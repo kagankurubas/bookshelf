@@ -25,6 +25,11 @@ The login screen's "Try the demo" button signs visitors into one shared Supabase
 # .env.demo.local (git-ignored): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DEMO_EMAIL, DEMO_PASSWORD
 npm run seed:demo                     # local stack
 npm run seed:demo -- --allow-remote   # any non-local URL; prints the target first
+
+# Production: keep its values in their own git-ignored file, so the local
+# .env.demo.local stays pointed at the local stack. Values given with
+# --env-file win over .env.demo.local; an empty key stops the run.
+node --env-file=.env.demo.production.local scripts/demo/cli.js --allow-remote
 ```
 
 - **Each run:**
@@ -38,7 +43,9 @@ npm run seed:demo -- --allow-remote   # any non-local URL; prints the target fir
 ## Rotating the password
 
 ```bash
-DEMO_PASSWORD='<new password>' npm run seed:demo -- --rotate [--allow-remote]
+DEMO_PASSWORD='<new password>' npm run seed:demo -- --rotate                 # local stack
+# Production: put the new password in .env.demo.production.local first.
+node --env-file=.env.demo.production.local scripts/demo/cli.js --rotate --allow-remote
 ```
 
 1. The script deletes the demo user. The trigger doesn't block deletes, and the cascades remove its data.
@@ -49,7 +56,7 @@ DEMO_PASSWORD='<new password>' npm run seed:demo -- --rotate [--allow-remote]
 
 1. **Push migration 016,** following `docs/agents/supabase-migrations.md`.
 2. **Paste the updated `ai-chat` and `delete-account`** into the Dashboard (Edge Functions).
-3. **Seed:** `npm run seed:demo -- --allow-remote`, with production values in `.env.demo.local`.
+3. **Seed:** create `.env.demo.production.local` with the production `SUPABASE_URL`, a fresh random `DEMO_PASSWORD`, `DEMO_EMAIL` and the `service_role` key (Dashboard → Project Settings → API Keys), then run `node --env-file=.env.demo.production.local scripts/demo/cli.js --allow-remote`. Afterwards, empty the `SUPABASE_SERVICE_ROLE_KEY` line again.
 4. **Verify on production before the button exists:**
    - A regular user can add, edit and delete a book, and sign in and refresh as usual.
    - The demo user (signed in by hand) can read everything but can't write. Updates and deletes change nothing; inserts fail.
