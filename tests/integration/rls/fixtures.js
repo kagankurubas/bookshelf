@@ -59,13 +59,15 @@ export function createAnonClient() {
 // Service-role client ile bir fixture kullanici olusturur (email_confirm:
 // true, e-posta onayi beklemeden) ve ayri bir anon client'ta o kullanici
 // olarak gercek bir oturum acar.
-async function createSignedInFixtureUser(adminClient, label) {
+export async function createSignedInFixtureUser(adminClient, label, { appMetadata, userMetadata } = {}) {
   const email = uniqueEmail(label);
 
   const { data: created, error: createError } = await adminClient.auth.admin.createUser({
     email,
     password: FIXTURE_PASSWORD,
     email_confirm: true,
+    app_metadata: appMetadata,
+    user_metadata: userMetadata,
   });
   if (createError) {
     throw new Error(`Fixture kullanici (${label}) olusturulamadi: ${createError.message}`);
