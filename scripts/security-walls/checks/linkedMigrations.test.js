@@ -92,6 +92,25 @@ describe('production migration history wall', () => {
     ])
   })
 
+  it('fails when production has a policy as permissive that the migrations make restrictive, and the reverse', async () => {
+    const restrictive = {
+      'supabase/migrations/003_demo.sql': `
+create policy "demo cannot insert books" on books
+  as restrictive for insert with check (not public.is_demo_session());
+`,
+    }
+    const demoRow = { tablename: 'books', policyname: 'demo cannot insert books', permissive: 'PERMISSIVE', cmd: 'INSERT', qual: null, with_check: '(NOT is_demo_session())' }
+    const runner = fakeRunner({
+      versions: ok([...VERSIONS, { version: '003' }]),
+      policies: ok([{ ...BOOKS_ROW, permissive: 'RESTRICTIVE' }, NOTES_ROW, demoRow]),
+    })
+    const messages = failures(await run(runner, { migrations: restrictive })).map((r) => r.message)
+    expect(messages).toEqual(expect.arrayContaining([
+      'production policy "own books" on books is restrictive, the migrations define it as permissive',
+      'production policy "demo cannot insert books" on books is permissive, the migrations define it as restrictive',
+    ]))
+  })
+
   it('fails on a missing policy, a policy without auth.uid() and one without its parent table', async () => {
     const results = failures(
       await run(

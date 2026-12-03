@@ -6,7 +6,7 @@ import { coverCrossOrigin, openLibraryCoverUrl } from '../../lib/openLibrary';
 import { toLocalIsoDate } from '../../lib/localDate';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { classifySaveError, SAVE_ERROR } from '../../lib/saveErrors';
-import { DemoReadOnlyError } from '../../lib/demoMode';
+import { writeErrorKey } from '../../lib/demoMode';
 import './BookModal.css';
 
 const SAVE_ERROR_MESSAGE_KEYS = {
@@ -244,7 +244,7 @@ function BookModal({ onClose, onSave, selectedBook, prefillData = null, existing
       setSelectedLibraries([created.id]);
     } catch (err) {
       console.error(err);
-      setCreateLibraryError(t(err instanceof DemoReadOnlyError ? 'demo.readOnly' : 'alerts.createLibraryError'));
+      setCreateLibraryError(t(writeErrorKey(err, 'alerts.createLibraryError')));
     } finally {
       setIsCreatingLibrary(false);
     }

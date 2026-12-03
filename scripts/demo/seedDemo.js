@@ -4,10 +4,13 @@
 // API. Changing the password is the separate `rotate` path, which deletes and
 // recreates the user.
 import { DEMO_LIBRARY, demoBooks, demoConversation } from './demoData.js';
+import { isDemoUser } from '../../src/lib/demoMode.js';
 
 export class DemoSeedError extends Error {}
 
-const isDemo = (user) => user?.app_metadata?.is_demo === true;
+// Set by this script on a user it created but hasn't flagged yet, so a run
+// that died in between can finish the job instead of refusing the account.
+const isPendingDemo = (user) => user?.app_metadata?.demo_pending === true;
 
 async function findUserByEmail(admin, email) {
   const wanted = email.toLowerCase();
@@ -24,27 +27,33 @@ async function findUserByEmail(admin, email) {
 // user_metadata), which the trigger would reject if the row were already
 // flagged; so the flag is set in a second step, once creation is done.
 async function createDemoUser(admin, email, password) {
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  if (error) throw error;
-  const { data: flagged, error: flagError } = await admin.auth.admin.updateUserById(data.user.id, {
-    app_metadata: { is_demo: true },
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    app_metadata: { demo_pending: true },
   });
-  if (flagError) {
-    await admin.auth.admin.deleteUser(data.user.id);
-    throw flagError;
-  }
-  return flagged.user;
+  if (error) throw error;
+  return flagAsDemo(admin, data.user);
 }
 
-const check = ({ error }) => {
+async function flagAsDemo(admin, user) {
+  const { data, error } = await admin.auth.admin.updateUserById(user.id, {
+    app_metadata: { is_demo: true, demo_pending: false },
+  });
+  if (error) throw error;
+  return data.user;
+}
+
+const throwIfError = ({ error }) => {
   if (error) throw error;
 };
 
 async function replaceData(admin, userId, now) {
   // Children (book_libraries, notes, ai_messages) go through the cascades.
-  check(await admin.from('ai_conversations').delete().eq('user_id', userId));
-  check(await admin.from('books').delete().eq('user_id', userId));
-  check(await admin.from('libraries').delete().eq('user_id', userId));
+  throwIfError(await admin.from('ai_conversations').delete().eq('user_id', userId));
+  throwIfError(await admin.from('books').delete().eq('user_id', userId));
+  throwIfError(await admin.from('libraries').delete().eq('user_id', userId));
 
   const { data: library, error: libraryError } = await admin
     .from('libraries')
@@ -61,9 +70,9 @@ async function replaceData(admin, userId, now) {
   if (booksError) throw booksError;
 
   const idByTitle = new Map(books.map((book) => [book.title, book.id]));
-  check(await admin.from('book_libraries').insert(books.map((book) => ({ book_id: book.id, library_id: library.id }))));
+  throwIfError(await admin.from('book_libraries').insert(books.map((book) => ({ book_id: book.id, library_id: library.id }))));
   const notes = seeds.flatMap((seed) => seed.notes.map((text) => ({ book_id: idByTitle.get(seed.columns.title), text })));
-  if (notes.length) check(await admin.from('notes').insert(notes));
+  if (notes.length) throwIfError(await admin.from('notes').insert(notes));
 
   const conversation = demoConversation(now);
   const { data: convo, error: convoError } = await admin
@@ -72,7 +81,7 @@ async function replaceData(admin, userId, now) {
     .select('id')
     .single();
   if (convoError) throw convoError;
-  check(await admin.from('ai_messages').insert(conversation.messages.map((m) => ({ ...m, conversation_id: convo.id }))));
+  throwIfError(await admin.from('ai_messages').insert(conversation.messages.map((m) => ({ ...m, conversation_id: convo.id }))));
 
   return { books: books.length, notes: notes.length, conversations: 1 };
 }
@@ -82,7 +91,10 @@ export async function seedDemo(admin, { email, password, rotate = false, now = n
   if (!email) throw new DemoSeedError('A demo email is required.');
 
   let user = await findUserByEmail(admin, email);
-  if (user && !isDemo(user)) {
+  if (user && isPendingDemo(user) && !isDemoUser(user)) {
+    user = await flagAsDemo(admin, user);
+  }
+  if (user && !isDemoUser(user)) {
     throw new DemoSeedError(`${email} belongs to an account that is not flagged as demo; refusing to touch it.`);
   }
 

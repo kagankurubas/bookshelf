@@ -24,6 +24,12 @@ export function onDemoWriteBlocked(listener) {
   return () => listeners.delete(listener);
 }
 
+// The message key for a failed write: the demo notice when the demo account
+// was refused, otherwise the caller's own key.
+export function writeErrorKey(err, fallbackKey) {
+  return err instanceof DemoReadOnlyError ? 'demo.readOnly' : fallbackKey;
+}
+
 export function assertWritable(readOnly) {
   if (!readOnly) return;
   listeners.forEach((listener) => listener());

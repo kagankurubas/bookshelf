@@ -3,31 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabaseClient';
 import { parseAiChatError } from '../lib/aiChatErrors';
 
-export function useAiChat(userId) {
+// `openFirst` opens the newest conversation once the list loads (the demo
+// account, which can read its example conversation but not start one).
+export function useAiChat(userId, { openFirst = false } = {}) {
   const { i18n } = useTranslation();
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState(null);
-
-  const fetchConversations = useCallback(async () => {
-    if (!userId) {
-      setConversations([]);
-      return;
-    }
-    const { data, error: fetchError } = await supabase
-      .from('ai_conversations')
-      .select('id, title, created_at')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-    if (!fetchError) setConversations(data);
-  }, [userId]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchConversations();
-  }, [fetchConversations]);
 
   const fetchMessages = useCallback(async (conversationId) => {
     if (!conversationId) {
@@ -41,6 +25,29 @@ export function useAiChat(userId) {
       .order('created_at', { ascending: true });
     if (!fetchError) setMessages(data);
   }, []);
+
+  const fetchConversations = useCallback(async () => {
+    if (!userId) {
+      setConversations([]);
+      return;
+    }
+    const { data, error: fetchError } = await supabase
+      .from('ai_conversations')
+      .select('id, title, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    if (fetchError) return;
+    setConversations(data);
+    if (openFirst && data.length > 0) {
+      setActiveConversationId(data[0].id);
+      fetchMessages(data[0].id);
+    }
+  }, [userId, openFirst, fetchMessages]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchConversations();
+  }, [fetchConversations]);
 
   const selectConversation = useCallback(
     (conversationId) => {

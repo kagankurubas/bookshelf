@@ -24,7 +24,7 @@ import { useShelfDnd } from './hooks/useShelfDnd';
 import { useBookFilters } from './hooks/useBookFilters';
 import { useLibrary } from './hooks/useLibrary';
 import { useOfflineBookQueue } from './hooks/useOfflineBookQueue';
-import { DemoReadOnlyError } from './lib/demoMode';
+import { writeErrorKey } from './lib/demoMode';
 import './App.css';
 
 // Feature-specific UI, only needed once its flow opens - kept out of the
@@ -123,12 +123,6 @@ function App() {
 
   const currentLibraryBooks = books.filter(book => book.libraryIds.includes(activeLibraryId));
 
-  // A write the demo account refused gets the demo message, not the generic
-  // failure one.
-  const alertWriteError = (err, messageKey) => {
-    alert(t(err instanceof DemoReadOnlyError ? 'demo.readOnly' : messageKey));
-  };
-
   const handleSaveBook = async (bookData) => {
     try {
       if (bookData.id) {
@@ -158,7 +152,7 @@ function App() {
       await library.deleteBook(id);
     } catch (err) {
       console.error(err);
-      alertWriteError(err, 'alerts.deleteBookError');
+      alert(t(writeErrorKey(err, 'alerts.deleteBookError')));
     }
   };
 
@@ -176,7 +170,7 @@ function App() {
       setLibraryNameError(null);
     } catch (err) {
       console.error(err);
-      alertWriteError(err, 'alerts.createLibraryError');
+      alert(t(writeErrorKey(err, 'alerts.createLibraryError')));
     }
   };
 
@@ -206,7 +200,7 @@ function App() {
       await library.deleteLibrary(libId);
     } catch (err) {
       console.error(err);
-      alertWriteError(err, 'alerts.deleteLibraryError');
+      alert(t(writeErrorKey(err, 'alerts.deleteLibraryError')));
     }
   };
 

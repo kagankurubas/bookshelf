@@ -33,7 +33,7 @@ npm run seed:demo -- --allow-remote   # any non-local URL; prints the target fir
      - An existing demo user is never updated (the trigger would reject it anyway), and `DEMO_PASSWORD` isn't needed.
      - An existing account with that email but without the demo flag is refused, and nothing is written.
   2. **Replace the data:** delete the demo user's data, then insert 15 public-domain classics, notes and one example Book Assistant conversation.
-- **Why the flag is set in a second step:** GoTrue updates the row again while creating it, so the script sets `is_demo` once creation is done.
+- **Why the flag is set in a second step:** GoTrue updates the row again while creating it, so the script creates the user with `app_metadata.demo_pending` and sets `is_demo` once creation is done. If a run dies in between, the next run finds the `demo_pending` user and finishes flagging it, instead of refusing it as a real account.
 
 ## Rotating the password
 

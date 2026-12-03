@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { runChecks } from '../index.js'
 import { createFixtureRepo } from '../test/fixtureRepo.js'
 import { rlsCheck } from './rls.js'
+import { exceptions as configuredExceptions } from '../exceptions.js'
 
 const owned = (table) =>
   `create policy "own ${table}" on ${table} for all using (auth.uid() = user_id) with check (auth.uid() = user_id)`
@@ -193,6 +194,27 @@ as $$ select false; $$;`)
     expect(failures(results).map((r) => r.message)).toEqual(expect.arrayContaining([
       expect.stringContaining('is_demo_session is security definer'),
     ]))
+  })
+
+  it('fails a table whose only policies are restrictive, since they grant nothing', async () => {
+    const results = await rlsResults(`
+drop policy "own libraries" on libraries;
+create policy "demo cannot delete libraries" on libraries
+  as restrictive for delete using (not public.is_demo_session());`)
+    expect(failures(results)).toEqual([
+      expect.objectContaining({ message: expect.stringMatching(/libraries .*no policies/) }),
+    ])
+  })
+
+  it('fails an allowed restrictive predicate that no migration defines', async () => {
+    const exceptions = {
+      ...configuredExceptions,
+      restrictivePolicyPredicates: [...configuredExceptions.restrictivePolicyPredicates, { name: 'is_ghost_session', reason: 'test' }],
+    }
+    const results = await runChecks({ root: createFixtureRepo({ 'supabase/migrations/001_init.sql': GOOD_SCHEMA }), checks: [rlsCheck], exceptions })
+    expect(failures(results)).toEqual([
+      expect.objectContaining({ message: expect.stringContaining('predicate is_ghost_session, which no migration defines') }),
+    ])
   })
 
   it('still applies the auth.uid() rule to a permissive policy that calls the predicate', async () => {

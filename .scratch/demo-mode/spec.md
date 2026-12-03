@@ -57,7 +57,7 @@ The client checks before every write too, so a blocked action shows a clear TR/E
 ### Demo identity
 
 - A user is a demo user only when `app_metadata.is_demo` is the JSON boolean `true`. Only the service role can write `app_metadata`. `user_metadata` is never consulted.
-- **Null-safe check:** a new SQL helper, security invoker and stable, reads the claim from `auth.jwt()` and compares it as text to `'true'`. It doesn't cast to boolean, so a missing `app_metadata`, a missing key, `false`, a non-boolean value such as `"yes"`, an anon request (null JWT) and the service role all count as not demo, and a malformed value can't raise a cast error that would break a regular user's writes.
+- **Null-safe check:** a new SQL helper, security invoker and stable, reads the claim from `auth.jwt()` and compares it as jsonb to `'true'::jsonb`. It doesn't cast to boolean, so a missing `app_metadata`, a missing key, `false`, a string such as `"true"` or `"yes"`, an anon request (null JWT) and the service role all count as not demo, and a malformed value can't raise a cast error that would break a regular user's writes.
 - **JWT vs. live lookup:** RLS reads the claim from the JWT. Demo status is set when the user is created and never toggled, so a stale token isn't a concern. The two Edge Functions read `app_metadata` from `auth.getUser()`, which is server-verified.
 - The client reads `user.app_metadata.is_demo === true` from the session, for UX only.
 
@@ -97,7 +97,8 @@ The client checks before every write too, so a blocked action shows a clear TR/E
 - Its core is an exported function taking a service-role client and options, so the integration tests can call it directly.
 - **Steps on every run:**
   1. **Find the user by email.**
-     - If no user has the demo email, create one with the email, password, `email_confirm: true` and `app_metadata.is_demo: true`.
+     - If no user has the demo email, create one with the email, password, `email_confirm: true` and `app_metadata.demo_pending: true`, then set `is_demo: true` in a second call. GoTrue updates the new row during creation, which the trigger would reject if the row were already flagged.
+     - If one exists with `demo_pending` but not `is_demo` (a run that died between the two calls), finish flagging it. Only the service role can write `app_metadata`, so no visitor can fake this.
      - If one exists with the demo flag, leave it alone: no password, email or metadata update.
      - If one exists without the demo flag, stop with an error and write nothing.
   2. **Replace the data.** With the service role, delete the demo user's libraries, books and AI conversations; children go through the existing cascades. Then insert the seed data.
@@ -116,12 +117,12 @@ The client checks before every write too, so a blocked action shows a clear TR/E
 ### Client
 
 - **"Try demo" button:** the login screen shows it only when both `VITE_DEMO_EMAIL` and `VITE_DEMO_PASSWORD` are non-empty. It calls the existing sign-in with those credentials and uses the existing submitting/error states. `.env.example` lists the two vars.
-- **Banner:** a compact, non-dismissable "Demo mode" banner, styled like the existing offline banner, shows while a demo user is signed in.
+- **Banner:** a compact, non-dismissable "Demo mode" banner shows while a demo user is signed in. For a few seconds after a refused write it shows the read-only message instead, so call sites that swallow errors (shelf drag-and-drop, adding a shelf row) still get a clear message.
 - **Read-only gate:**
   - One `isDemoUser(user)` helper and one demo-read-only error type, mapped through the existing save-error handling to a TR/EN message.
   - Every mutating entry point checks before any optimistic local state change and before anything reaches the offline queue. That covers adding books (search, barcode, batch scan, manual), editing, deleting, favouriting, notes, tags, libraries (create, rename, delete, shelf rows), shelf drag-and-drop, and CSV/JSON/Goodreads/StoryGraph import.
   - Read-only actions keep working: export, Reading Recap image export, search, filters.
-  - Settings shows "Delete account" disabled with the demo message. The server refuses it anyway.
+  - Settings shows "Import" and "Delete account" disabled, with the demo message next to them. The server refuses both anyway.
 - **Book Assistant:** the drawer lists and opens the seeded conversation. The composer and "new conversation" are disabled with a TR/EN "the assistant is off in the demo" message. The client maps `DEMO_AI_DISABLED` to the same message in case a request gets through.
 - **Sign-out:** a demo user signs out with `scope: 'local'`, so the demo account's other sessions keep their refresh tokens. Regular users keep the current default.
 
@@ -161,7 +162,7 @@ The client checks before every write too, so a blocked action shows a clear TR/E
 ## Testing Decisions
 
 - **What makes a good test here:** prove the restrictions at the boundary a visitor can actually reach: PostgREST, the Auth API and the served Edge Functions, through real demo sessions on the local stack. Implementation details aren't tested. Per the project's test policy, only the critical flows get tests.
-- **Seam:** the existing RLS integration fixture. It gains a helper that creates a signed-in fixture user with given `app_metadata`/`user_metadata`, and seeds rows with the service role. A new `demo-mode` integration test file covers the cases below. CI's `functions serve` already serves both Edge Functions.
+- **Seam:** the existing RLS integration fixture. It gains a helper that creates a signed-in fixture user with given `app_metadata`/`user_metadata`, and seeds rows with the service role. A new `demo-mode` integration test file covers the cases below. CI's `functions serve` already serves both Edge Functions. Local `config.toml` enables TOTP enrollment (hosted Supabase's default), so the MFA lock is tested against a factor type that can actually be enrolled.
 - **Integration cases:**
   1. **Reads work:** the demo user can select its seeded libraries, books, book_libraries, notes, AI conversations and messages, and call each reading-stats RPC.
   2. **INSERT is rejected (`42501`):** on all six tables, with no row created (checked with the service role).
@@ -190,7 +191,8 @@ The client checks before every write too, so a blocked action shows a clear TR/E
   - If instead a different regular user B signs in next, the existing purge removes A's records, as it does today.
 - **Unit tests (jsdom, mocked Supabase), critical flows only:**
   - `AuthScreen`: the demo button shows and calls sign-in with the env credentials, and is hidden when either var is missing.
-  - The app shell: the demo banner shows for a demo user, and one representative blocked write (adding a book) shows the TR/EN message without changing state or queueing.
+  - The app shell: the demo banner shows for a demo user. The blocked-add flow is covered at the seams that own each part: the data hook refuses before Supabase and keeps its state (`useBooks`), the queue refuses before queueing (shared-browser queue test), and the book dialog shows the TR/EN message (`BookModal`).
+  - The AI drawer opens the example conversation and keeps the composer off for the demo account.
   - `useAuth`: a demo sign-in doesn't run the queue purge, and demo sign-out uses local scope.
   - The AI chat error mapping covers `DEMO_AI_DISABLED`.
   - The locale test already checks TR/EN key parity.

@@ -68,20 +68,15 @@ function SettingsModal({ userEmail, isDemo = false, books = [], addBook, librari
                   {t('settings.exportJsonButton')}
                 </button>
               </div>
-              {isDemo ? (
-                <p className="settings-data-description">{t('demo.settingsNote')}</p>
-              ) : (
-                <>
-                  <p className="settings-data-description">{t('settings.importDescription')}</p>
-                  <button
-                    type="button"
-                    className="chip-btn"
-                    onClick={() => setIsImportOpen(true)}
-                  >
-                    {t('settings.importButton')}
-                  </button>
-                </>
-              )}
+              <p className="settings-data-description">{t('settings.importDescription')}</p>
+              <button
+                type="button"
+                className="chip-btn"
+                onClick={() => setIsImportOpen(true)}
+                disabled={isDemo}
+              >
+                {t('settings.importButton')}
+              </button>
             </div>
 
             <div className="settings-danger-zone">
@@ -95,6 +90,7 @@ function SettingsModal({ userEmail, isDemo = false, books = [], addBook, librari
               >
                 {t('settings.deleteAccountButton')}
               </button>
+              {isDemo && <p className="settings-danger-description">{t('demo.settingsNote')}</p>}
             </div>
           </div>
         </div>

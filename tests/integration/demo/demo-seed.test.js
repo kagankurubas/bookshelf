@@ -65,6 +65,24 @@ describe('demo seed script', () => {
     expect(after.user.app_metadata.is_demo).toBeUndefined();
   });
 
+  it('finishes a run that died between creating the user and flagging it', async () => {
+    const email = uniqueEmail('pending');
+    const { data } = await admin.auth.admin.createUser({
+      email,
+      password: PASSWORD,
+      email_confirm: true,
+      app_metadata: { demo_pending: true },
+    });
+    createdIds.add(data.user.id);
+
+    const result = await seedDemo(admin, { email, password: PASSWORD });
+    expect(result).toMatchObject({ userId: data.user.id, created: false });
+    const { data: after } = await admin.auth.admin.getUserById(data.user.id);
+    expect(after.user.app_metadata).toMatchObject({ is_demo: true, demo_pending: false });
+    expect(await countsFor(admin, data.user.id)).toEqual({ books: DEMO_BOOK_COUNT, libraries: 1, conversations: 1 });
+    expect(await canSignIn(email, PASSWORD)).toBe(true);
+  });
+
   it('rotates the password by recreating the user', async () => {
     const email = uniqueEmail('rotate');
     const first = await seedDemo(admin, { email, password: PASSWORD });

@@ -38,7 +38,7 @@ function AiChatDrawer({ userId, isDemo = false, onClose }) {
     selectConversation,
     startNewConversation,
     sendMessage,
-  } = useAiChat(userId);
+  } = useAiChat(userId, { openFirst: isDemo });
   const [input, setInput] = useState('');
   const messagesEndRef = useRef(null);
 

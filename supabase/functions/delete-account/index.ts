@@ -56,7 +56,6 @@ Deno.serve(async (req) => {
     }
     const userId = userData.user.id;
 
-    // The public demo account can't be deleted by its visitors.
     if (userData.user.app_metadata?.is_demo === true) {
       return jsonResponse({ error: 'DEMO_ACCOUNT' }, 403);
     }
