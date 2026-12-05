@@ -130,6 +130,10 @@ export default defineConfig(({ mode }) => {
           test: {
             name: 'app',
             environment: 'jsdom',
+            // Node 25+ defines its own global localStorage, which is undefined
+            // without --localstorage-file and hides jsdom's working one, so tests
+            // touching localStorage fail. CI's Node 22 has it off by default.
+            execArgv: ['--no-experimental-webstorage'],
             setupFiles: './src/test/setup.js',
             // RLS entegrasyon testleri (tests/integration/**, kendi
             // vitest.integration.config.js'iyle "npm run test:integration"
